@@ -1,118 +1,69 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#10b981">
-  <title>Cartão &amp; Grana</title>
-  <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="./styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cartão & Grana</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand"><span class="brand-dot"></span><h1>Cartão &amp; Grana</h1></div>
-      <div class="month-switcher">
-        <button id="prevMonthBtn" class="icon-btn" type="button" aria-label="Mês anterior">&lt;</button>
-        <div class="month-label"><strong id="currentMonthLabel"></strong><small id="closingInfoLabel"></small></div>
-        <button id="nextMonthBtn" class="icon-btn" type="button" aria-label="Próximo mês">&gt;</button>
-      </div>
-    </header>
-    <main class="content">
-      <section id="homePanel" class="tab-panel active" data-panel="home">
-        <article class="card hero-card">
-          <span class="card-kicker">Saldo pessoal do mês</span>
-          <strong id="homePersonalBalance" class="hero-value"></strong>
-          <div class="hero-breakdown">
-            <span>Entradas: <strong id="homePersonalIncome"></strong></span>
-            <span>Saídas: <strong id="homePersonalExpense"></strong></span>
-          </div>
-        </article>
-        <div class="mini-grid">
-          <article class="card stat-card"><span class="card-kicker">Gasto no cartão</span><strong id="homeTotalCard" class="stat-value"></strong></article>
-          <article class="card stat-card third-party-metrics"><span class="card-kicker">A receber</span><strong id="homeThirdPartyPending" class="stat-value"></strong><small id="homeThirdPartyPaid"></small></article>
-        </div>
-        <div class="card"><div class="section-head"><div><strong>Ciclo da fatura</strong><small id="homeCardCycleHint"></small></div></div></div>
-        <div class="card">
-          <div class="section-head"><strong>Pessoas</strong><select id="homeFilterPerson" class="compact-select" aria-label="Filtrar por pessoa"></select></div>
-          <div id="homePeopleList" class="people-list"></div>
-        </div>
-        <div class="card"><div class="section-head"><strong>Lançamentos</strong></div><div id="homeTransactionsList" class="tx-list"></div></div>
-      </section>
-      <section id="metricsPanel" class="tab-panel" data-panel="metrics">
-        <article class="card hero-card"><span class="card-kicker">Total gasto no mês</span><strong id="metricsTotalSpent" class="hero-value"></strong></article>
-        <article class="card"><div class="section-head"><strong>Por categoria</strong></div><div id="categoryBars" class="bars-container"></div></article>
-        <article class="card"><div class="section-head"><strong>Por forma de pagamento</strong></div><div id="paymentMethodBars" class="bars-container"></div></article>
-        <article class="card"><div class="section-head"><strong>Terceiros</strong></div><div id="thirdPartyMetrics"></div></article>
-        <article class="card"><div class="section-head"><strong>Comparação mensal</strong></div><div id="monthComparisonList" class="comparison-list"></div></article>
-      </section>
-      <section id="peoplePanel" class="tab-panel" data-panel="people">
-        <div class="card"><div class="section-head"><strong>Gestão de pessoas</strong><button id="peopleAddBtn" class="btn btn-primary btn-sm" type="button">Adicionar</button></div><div id="managePeopleList" class="people-list"></div></div>
-      </section>
-      <section id="settingsPanel" class="tab-panel" data-panel="settings">
-        <article class="card">
-          <div class="section-head"><strong>Configurações</strong></div>
-          <label class="field">Dia de fechamento<input id="closingDayInput" type="number" min="1" max="28"></label>
-          <button id="saveSettingsBtn" class="btn btn-primary" type="button">Salvar</button>
-        </article>
-        <article class="card danger-zone">
-          <div class="section-head"><strong>Backup</strong></div>
-          <div class="button-row">
-            <button id="exportJsonBtn" class="btn btn-secondary" type="button">Exportar</button>
-            <label class="file-btn btn btn-secondary" for="importJsonInput">Importar</label>
-            <input id="importJsonInput" type="file" accept="application/json,.json" hidden>
-          </div>
-          <button id="resetAllBtn" class="btn btn-danger" type="button">Limpar todos os dados</button>
-        </article>
-      </section>
-    </main>
-    <button id="fabAddBtn" class="fab" type="button" aria-label="Adicionar lançamento">+</button>
-    <nav class="bottom-nav" aria-label="Navegação principal">
-      <button class="nav-btn active" type="button" data-tab="home">Início</button>
-      <button class="nav-btn" type="button" data-tab="metrics">Métricas</button>
-      <button class="nav-btn" type="button" data-tab="people">Pessoas</button>
-      <button class="nav-btn" type="button" data-tab="settings">Ajustes</button>
-    </nav>
-    <div id="txModal" class="modal-backdrop hidden">
-      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="txModalTitle">
-        <div class="modal-head"><strong id="txModalTitle">Novo lançamento</strong><button class="text-btn" type="button" data-close-modal="txModal">×</button></div>
-        <form id="txForm">
-          <input id="txId" type="hidden">
-          <div class="segmented" role="group" aria-label="Tipo">
-            <button class="seg-btn active" type="button" data-tx-type="expense">Gasto</button>
-            <button class="seg-btn" type="button" data-tx-type="income">Entrada</button>
-          </div>
-          <label class="field">Descrição<input id="txDescription" type="text" maxlength="80" required></label>
-          <label class="field">Valor<input id="txAmount" type="number" min="0.01" step="0.01" required></label>
-          <div class="form-row">
-            <label class="field">Data<input id="txDate" type="date" required></label>
-            <label class="field">Pessoa<select id="txPerson"></select></label>
-          </div>
-          <div id="txPaymentWrapper" class="form-row">
-            <label class="field">Pagamento<select id="txPaymentMethod"><option value="card">Cartão</option><option value="pix">Pix/Débito</option><option value="fixed">Conta fixa</option></select></label>
-            <label class="field">Categoria<select id="txCategory"></select></label>
-          </div>
-          <label id="txCategoryIncomeWrapper" class="field">Categoria da entrada<select id="txIncomeCategory"><option>Receita</option></select></label>
-          <label id="txInstallmentsWrapper" class="field">Parcelas<input id="txInstallments" type="number" min="1" max="24" value="1"></label>
-          <div id="txCyclePreview" class="preview-pill"></div>
-          <div class="modal-actions"><button class="btn btn-secondary" type="button" data-close-modal="txModal">Cancelar</button><button class="btn btn-primary" type="submit">Salvar</button></div>
-        </form>
-      </div>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <strong>Cartão & Grana</strong>
     </div>
-    <div id="personModal" class="modal-backdrop hidden">
-      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="personModalTitle">
-        <div class="modal-head"><strong id="personModalTitle">Nova pessoa</strong><button class="text-btn" type="button" data-close-modal="personModal">×</button></div>
-        <form id="personForm">
-          <input id="personId" type="hidden">
-          <label class="field">Nome<input id="personName" type="text" maxlength="40" required></label>
-          <label class="checkbox-field"><input id="personIsSelf" type="checkbox">Usar como pessoa pessoal</label>
-          <div class="field">Cor<div id="colorPicker" class="color-picker"></div></div>
-          <div class="modal-actions"><button class="btn btn-secondary" type="button" data-close-modal="personModal">Cancelar</button><button class="btn btn-primary" type="submit">Salvar</button></div>
-        </form>
-      </div>
+    <div class="month-picker">
+      <button type="button" id="prevMonth" aria-label="Mês anterior">&lt;</button>
+      <span id="monthLabel">---</span>
+      <button type="button" id="nextMonth" aria-label="Próximo mês">&gt;</button>
     </div>
-    <div id="toast" class="toast hidden" role="status"></div>
-  </div>
-  <script src="./app.js"></script>
+  </header>
+
+  <main class="container">
+    <section id="view-home" class="view active" data-view="home"></section>
+    <section id="view-metrics" class="view" data-view="metrics"></section>
+    <section id="view-people" class="view" data-view="people"></section>
+    <section id="view-settings" class="view" data-view="settings"></section>
+  </main>
+
+  <button type="button" id="fabAdd" class="fab" aria-label="Novo lançamento">+</button>
+
+  <dialog id="txDialog">
+    <form id="txForm" method="dialog" class="modal">
+      <h3>Novo lançamento</h3>
+      <label>
+        Descrição
+        <input type="text" name="title" required placeholder="Ex.: Mercado" />
+      </label>
+      <label>
+        Valor (R$)
+        <input type="number" name="amount" step="0.01" min="0.01" required />
+      </label>
+      <label>
+        Tipo
+        <select name="type">
+          <option value="expense">Saída / Cartão</option>
+          <option value="income">Entrada</option>
+        </select>
+      </label>
+      <label>
+        Pessoa
+        <select name="personId" id="txPersonSelect"></select>
+      </label>
+      <menu class="modal-actions">
+        <button type="button" id="closeDialog">Cancelar</button>
+        <button type="submit">Guardar</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <nav class="navbar" aria-label="Navegação principal">
+    <button type="button" class="nav-btn active" data-tab="home">Início</button>
+    <button type="button" class="nav-btn" data-tab="metrics">Métricas</button>
+    <button type="button" class="nav-btn" data-tab="people">Pessoas</button>
+    <button type="button" class="nav-btn" data-tab="settings">Ajustes</button>
+  </nav>
+
+  <script src="app.js"></script>
 </body>
 </html>
