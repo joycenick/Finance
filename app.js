@@ -54,8 +54,9 @@ class FinanceStorage {
           : [{ id: 'eu', name: 'Eu' }];
 
       const transactions = Array.isArray(parsed.transactions)
-        ? parsed.transactions.map((t) => ({
+        ? parsed.transactions.map((t, idx) => ({
             ...t,
+            id: t.id || `tx_legacy_${idx}_${t.month || ''}`,
             date: t.date || `${t.month || FinanceStorage.currentMonthKey()}-01`,
             category: t.category || 'Outros'
           }))
@@ -168,7 +169,10 @@ class FinanceViews {
               <strong>${FinanceViews.escapeHtml(t.title)}</strong>
               <div class="muted">${FinanceViews.formatDateBR(t.date)} · ${FinanceViews.escapeHtml(t.category || 'Outros')} · ${FinanceViews.escapeHtml(this.personName(t.personId))}</div>
             </div>
-            <strong>${t.type === 'income' ? '+' : '-'}${FinanceViews.formatBRL(t.amount)}</strong>
+            <div class="row-actions">
+              <strong>${t.type === 'income' ? '+' : '-'}${FinanceViews.formatBRL(t.amount)}</strong>
+              <button type="button" class="btn btn-sm" data-remove-tx="${FinanceViews.escapeHtml(t.id)}" aria-label="Remover lançamento">Excluir</button>
+            </div>
           </div>
         `
                 )
@@ -177,6 +181,13 @@ class FinanceViews {
         }
       </div>
     `;
+
+    el.querySelectorAll('[data-remove-tx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.removeTx;
+        this.app.removeTransaction(id);
+      });
+    });
   }
 
   renderMetrics() {
@@ -394,6 +405,13 @@ class FinanceApp {
     this.renderAll();
   }
 
+  removeTransaction(id) {
+    if (!id) return;
+    if (!confirm('Remover este lançamento?')) return;
+    this.state.transactions = this.state.transactions.filter((t) => t.id !== id);
+    this.persistAndRender();
+  }
+
   monthTransactions() {
     return this.state.transactions.filter(
       (t) => (t.date ? t.date.slice(0, 7) : t.month) === this.state.viewMonth
@@ -473,7 +491,7 @@ class FinanceApp {
       const monthValue = /^\d{4}-\d{2}-\d{2}$/.test(dateValue) ? dateValue.slice(0, 7) : this.state.viewMonth;
 
       this.state.transactions.unshift({
-        id: `tx_${Date.now()}`,
+        id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         date: dateValue,
         month: monthValue,
         title: String(data.get('title') || '').trim(),
