@@ -1,0 +1,19 @@
+{
+      "name": "Cartão & Grana",
+        "short_name": "Cartão & Grana",
+          "description": "Controle financeiro local de cartão emprestado, gastos pessoais e métricas.",
+            "start_url": "./index.html",
+              "display": "standalone",
+                "background_color": "#0f172a",
+                  "theme_color": "#10b981",
+                    "orientation": "portrait",
+                      "icons": [
+                          {
+                                "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%2310b981'/%3E%3Crect x='28' y='52' width='136' height='88' rx='16' fill='%230f172a'/%3E%3Crect x='28' y='74' width='136' height='18' fill='%231e293b'/%3E%3Crect x='46' y='108' width='44' height='12' rx='6' fill='%2310b981'/%3E%3Ccircle cx='138' cy='114' r='10' fill='%2334d399'/%3E%3C/svg%3E",
+                                      "sizes": "192x192",
+                                            "type": "image/svg+xml",
+                                                  "purpose": "any maskable"
+                                                      }
+                                                        ]
+                                                        }
+
