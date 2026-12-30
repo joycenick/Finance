@@ -32,18 +32,22 @@
     <form id="txForm" method="dialog" class="modal">
       <h3 id="txDialogTitle">Novo lançamento</h3>
       <input type="hidden" name="txId" id="txIdInput" />
+
       <label>
         Descrição
-        <input type="text" name="title" id="txTitleInput" required placeholder="Ex.: Mercado ou Aluguel" />
+        <input type="text" name="title" id="txTitleInput" required placeholder="Ex.: Mercado, Aluguel ou Notebook" />
       </label>
+
       <label>
-        Valor (R$)
+        Valor da parcela / lançamento (R$)
         <input type="number" name="amount" id="txAmountInput" step="0.01" min="0.01" required />
       </label>
+
       <label>
-        Data
+        Data do 1º lançamento
         <input type="date" name="date" id="txDateInput" required />
       </label>
+
       <label>
         Tipo
         <select name="type" id="txTypeSelect">
@@ -51,18 +55,33 @@
           <option value="income">Entrada</option>
         </select>
       </label>
+
       <label>
         Categoria
         <select name="category" id="txCategorySelect"></select>
       </label>
+
       <label>
         Pessoa
         <select name="personId" id="txPersonSelect"></select>
       </label>
+
       <label class="checkbox-row">
         <input type="checkbox" name="isFixed" id="txFixedInput" />
-        <span>Gasto / lançamento fixo</span>
+        <span>Gasto / lançamento fixo (aparece todo mês)</span>
       </label>
+
+      <div id="installmentsBox" class="installments-box">
+        <label class="checkbox-row">
+          <input type="checkbox" name="isInstallment" id="txInstallmentInput" />
+          <span>Parcelado (repete por X meses)</span>
+        </label>
+        <label id="installmentsCountWrap" class="hidden">
+          Quantidade de parcelas (meses)
+          <input type="number" name="installmentsCount" id="txInstallmentsCountInput" min="2" max="120" value="2" />
+        </label>
+      </div>
+
       <menu class="modal-actions">
         <button type="button" id="closeDialog">Cancelar</button>
         <button type="submit">Guardar</button>

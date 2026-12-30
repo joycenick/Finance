@@ -128,6 +128,12 @@ body {
   border: 1px solid rgba(24, 182, 122, 0.35);
 }
 
+.badge.parcel {
+  background: rgba(99, 179, 237, 0.16);
+  color: #90cdf4;
+  border-color: rgba(99, 179, 237, 0.35);
+}
+
 .btn,
 .modal button {
   background: var(--card-alt);
@@ -236,6 +242,20 @@ dialog {
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
+}
+
+.installments-box {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hidden {
+  display: none;
 }
 
 .modal-actions {

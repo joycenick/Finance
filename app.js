@@ -11,6 +11,26 @@ const DEFAULT_CATEGORIES = [
   'Outros'
 ];
 
+function addMonthsToDateISO(isoDate, monthsToAdd) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate || '');
+  if (!match) return '2026-01-01';
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  const day = Number(match[3]);
+
+  const targetFirst = new Date(year, monthIdx + monthsToAdd, 1);
+  const targetYear = targetFirst.getFullYear();
+  const targetMonthIdx = targetFirst.getMonth();
+  const lastDayOfTargetMonth = new Date(targetYear, targetMonthIdx + 1, 0).getDate();
+  const clampedDay = Math.min(day, lastDayOfTargetMonth);
+
+  return `${targetYear}-${String(targetMonthIdx + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
+function compareMonthKey(a, b) {
+  return String(a || '').localeCompare(String(b || ''));
+}
+
 class FinanceStorage {
   static currentMonthKey() {
     const d = new Date();
@@ -58,8 +78,13 @@ class FinanceStorage {
             ...t,
             id: t.id || `tx_legacy_${idx}_${t.month || ''}`,
             date: t.date || `${t.month || FinanceStorage.currentMonthKey()}-01`,
+            month: (t.date || t.month || FinanceStorage.currentMonthKey()).slice(0, 7),
             category: t.category || 'Outros',
-            isFixed: Boolean(t.isFixed)
+            isFixed: Boolean(t.isFixed),
+            fixedEndMonth: t.fixedEndMonth || null,
+            installmentGroupId: t.installmentGroupId || null,
+            installmentIndex: t.installmentIndex || null,
+            installmentTotal: t.installmentTotal || null
           }))
         : [];
 
@@ -104,6 +129,7 @@ class FinanceStorage {
       nextState.transactions = nextState.transactions.map((t, idx) => ({
         ...t,
         id: t.id || `tx_imp_${idx}`,
+        month: (t.date || t.month || FinanceStorage.currentMonthKey()).slice(0, 7),
         isFixed: Boolean(t.isFixed)
       }));
     }
@@ -153,6 +179,9 @@ class FinanceViews {
     const fixedExpense = txs
       .filter((t) => t.type === 'expense' && t.isFixed)
       .reduce((s, t) => s + t.amount, 0);
+    const installmentExpense = txs
+      .filter((t) => t.type === 'expense' && !t.isFixed && t.installmentTotal > 1)
+      .reduce((s, t) => s + t.amount, 0);
 
     el.innerHTML = `
       <div class="card">
@@ -164,21 +193,29 @@ class FinanceViews {
         </div>
       </div>
       <div class="grid-2">
-        <div class="card"><div class="muted">Gasto no cartão</div><strong>${FinanceViews.formatBRL(expense)}</strong></div>
         <div class="card"><div class="muted">Fixos (saídas)</div><strong>${FinanceViews.formatBRL(fixedExpense)}</strong></div>
+        <div class="card"><div class="muted">Parcelas (saídas)</div><strong>${FinanceViews.formatBRL(installmentExpense)}</strong></div>
       </div>
       <div class="panel">
         <h3>Lançamentos</h3>
         ${
           txs.length
             ? txs
-                .map(
-                  (t) => `
+                .map((t) => {
+                  const displayDate = t.isFixed ? `${this.app.state.viewMonth}-${t.date.slice(8, 10) || '01'}` : t.date;
+                  const parcelBadge =
+                    !t.isFixed && t.installmentTotal > 1
+                      ? `<span class="badge parcel">${t.installmentIndex}/${t.installmentTotal}</span>`
+                      : '';
+                  const fixedBadge = t.isFixed ? '<span class="badge">Fixo</span>' : '';
+
+                  return `
           <div class="row">
             <div>
               <strong>${FinanceViews.escapeHtml(t.title)}</strong>
-              ${t.isFixed ? '<span class="badge">Fixo</span>' : ''}
-              <div class="muted">${FinanceViews.formatDateBR(t.date)} · ${FinanceViews.escapeHtml(t.category || 'Outros')} · ${FinanceViews.escapeHtml(this.personName(t.personId))}</div>
+              ${fixedBadge}
+              ${parcelBadge}
+              <div class="muted">${FinanceViews.formatDateBR(displayDate)} · ${FinanceViews.escapeHtml(t.category || 'Outros')} · ${FinanceViews.escapeHtml(this.personName(t.personId))}</div>
             </div>
             <div class="row-actions">
               <strong>${t.type === 'income' ? '+' : '-'}${FinanceViews.formatBRL(t.amount)}</strong>
@@ -186,8 +223,8 @@ class FinanceViews {
               <button type="button" class="btn btn-sm" data-remove-tx="${FinanceViews.escapeHtml(t.id)}" aria-label="Remover lançamento">Excluir</button>
             </div>
           </div>
-        `
-                )
+        `;
+                })
                 .join('')
             : '<p class="muted">Nenhum lançamento neste mês. Use o botão +.</p>'
         }
@@ -229,18 +266,27 @@ class FinanceViews {
       .filter((item) => item.total > 0);
 
     const fixedTotal = txs.filter((t) => t.type === 'expense' && t.isFixed).reduce((s, t) => s + t.amount, 0);
-    const variableTotal = txs.filter((t) => t.type === 'expense' && !t.isFixed).reduce((s, t) => s + t.amount, 0);
+    const installmentTotal = txs
+      .filter((t) => t.type === 'expense' && !t.isFixed && t.installmentTotal > 1)
+      .reduce((s, t) => s + t.amount, 0);
+    const singleTotal = txs
+      .filter((t) => t.type === 'expense' && !t.isFixed && !(t.installmentTotal > 1))
+      .reduce((s, t) => s + t.amount, 0);
 
     el.innerHTML = `
       <div class="panel">
-        <h3>Fixos vs. Variáveis (saídas)</h3>
+        <h3>Perfil das saídas</h3>
         <div class="row">
-          <span>Gastos fixos</span>
+          <span>Fixos</span>
           <strong>${FinanceViews.formatBRL(fixedTotal)}</strong>
         </div>
         <div class="row">
-          <span>Gastos variáveis</span>
-          <strong>${FinanceViews.formatBRL(variableTotal)}</strong>
+          <span>Parcelamentos</span>
+          <strong>${FinanceViews.formatBRL(installmentTotal)}</strong>
+        </div>
+        <div class="row">
+          <span>Avulsos</span>
+          <strong>${FinanceViews.formatBRL(singleTotal)}</strong>
         </div>
       </div>
       <div class="panel">
@@ -433,6 +479,10 @@ class FinanceApp {
     this.categorySelect = document.getElementById('txCategorySelect');
     this.personSelect = document.getElementById('txPersonSelect');
     this.fixedInput = document.getElementById('txFixedInput');
+    this.installmentsBox = document.getElementById('installmentsBox');
+    this.installmentInput = document.getElementById('txInstallmentInput');
+    this.installmentsCountWrap = document.getElementById('installmentsCountWrap');
+    this.installmentsCountInput = document.getElementById('txInstallmentsCountInput');
   }
 
   init() {
@@ -445,6 +495,18 @@ class FinanceApp {
     this.renderAll();
   }
 
+  syncModalRuleVisibility(isEditing = false) {
+    const isFixed = Boolean(this.fixedInput?.checked);
+    const isParcel = Boolean(this.installmentInput?.checked);
+
+    if (this.installmentsBox) {
+      this.installmentsBox.classList.toggle('hidden', isEditing || isFixed);
+    }
+    if (this.installmentsCountWrap) {
+      this.installmentsCountWrap.classList.toggle('hidden', isEditing || isFixed || !isParcel);
+    }
+  }
+
   openNewTransaction() {
     this.syncSelects();
     this.form?.reset();
@@ -453,6 +515,9 @@ class FinanceApp {
     if (this.dateInput) this.dateInput.value = FinanceStorage.todayISOForMonth(this.state.viewMonth);
     if (this.typeSelect) this.typeSelect.value = 'expense';
     if (this.fixedInput) this.fixedInput.checked = false;
+    if (this.installmentInput) this.installmentInput.checked = false;
+    if (this.installmentsCountInput) this.installmentsCountInput.value = '2';
+    this.syncModalRuleVisibility(false);
     this.dialog?.showModal();
   }
 
@@ -470,20 +535,53 @@ class FinanceApp {
     if (this.categorySelect) this.categorySelect.value = tx.category || 'Outros';
     if (this.personSelect) this.personSelect.value = tx.personId || 'eu';
     if (this.fixedInput) this.fixedInput.checked = Boolean(tx.isFixed);
+    if (this.installmentInput) this.installmentInput.checked = false;
+    this.syncModalRuleVisibility(true);
     this.dialog?.showModal();
   }
 
   removeTransaction(id) {
-    if (!id) return;
+    const tx = this.state.transactions.find((t) => t.id === id);
+    if (!tx) return;
+
+    if (tx.installmentGroupId && tx.installmentTotal > 1) {
+      const removeAll = confirm(
+        'Este lançamento faz parte de um parcelamento. Clique OK para excluir TODAS as parcelas ou Cancelar para excluir só esta.'
+      );
+      if (removeAll) {
+        this.state.transactions = this.state.transactions.filter(
+          (t) => t.installmentGroupId !== tx.installmentGroupId
+        );
+      } else {
+        this.state.transactions = this.state.transactions.filter((t) => t.id !== id);
+      }
+      this.persistAndRender();
+      return;
+    }
+
     if (!confirm('Remover este lançamento?')) return;
     this.state.transactions = this.state.transactions.filter((t) => t.id !== id);
     this.persistAndRender();
   }
 
   monthTransactions() {
-    return this.state.transactions.filter(
-      (t) => (t.date ? t.date.slice(0, 7) : t.month) === this.state.viewMonth
-    );
+    const currentMonth = this.state.viewMonth;
+
+    const fixedTxs = this.state.transactions.filter((t) => {
+      if (!t.isFixed) return false;
+      const startMonth = (t.date || t.month || currentMonth).slice(0, 7);
+      const afterStart = compareMonthKey(currentMonth, startMonth) >= 0;
+      const beforeEnd = !t.fixedEndMonth || compareMonthKey(currentMonth, t.fixedEndMonth) <= 0;
+      return afterStart && beforeEnd;
+    });
+
+    const nonFixedTxs = this.state.transactions.filter((t) => {
+      if (t.isFixed) return false;
+      const txMonth = (t.date || t.month || '').slice(0, 7);
+      return txMonth === currentMonth;
+    });
+
+    return [...fixedTxs, ...nonFixedTxs];
   }
 
   shiftMonth(delta) {
@@ -543,31 +641,79 @@ class FinanceApp {
     document.getElementById('fabAdd')?.addEventListener('click', () => this.openNewTransaction());
     document.getElementById('closeDialog')?.addEventListener('click', () => this.dialog?.close());
 
+    this.fixedInput?.addEventListener('change', () => {
+      if (this.fixedInput.checked && this.installmentInput) {
+        this.installmentInput.checked = false;
+      }
+      this.syncModalRuleVisibility(Boolean(this.idInput?.value));
+    });
+
+    this.installmentInput?.addEventListener('change', () => {
+      this.syncModalRuleVisibility(Boolean(this.idInput?.value));
+    });
+
     this.form?.addEventListener('submit', (e) => {
       e.preventDefault();
       const editingId = String(this.idInput?.value || '').trim();
-      const dateValue = String(this.dateInput?.value || FinanceStorage.todayISOForMonth(this.state.viewMonth));
-      const monthValue = /^\d{4}-\d{2}-\d{2}$/.test(dateValue) ? dateValue.slice(0, 7) : this.state.viewMonth;
+      const baseDate = String(this.dateInput?.value || FinanceStorage.todayISOForMonth(this.state.viewMonth));
+      const isFixed = Boolean(this.fixedInput?.checked);
+      const isParcel = !editingId && !isFixed && Boolean(this.installmentInput?.checked);
+      const installmentsCount = isParcel
+        ? Math.min(120, Math.max(2, Number(this.installmentsCountInput?.value) || 2))
+        : 1;
 
-      const payload = {
-        date: dateValue,
-        month: monthValue,
+      const basePayload = {
         title: String(this.titleInput?.value || '').trim(),
         amount: Number(this.amountInput?.value || 0),
         type: String(this.typeSelect?.value || 'expense'),
         category: String(this.categorySelect?.value || 'Outros'),
         personId: String(this.personSelect?.value || 'eu'),
-        isFixed: Boolean(this.fixedInput?.checked)
+        isFixed
       };
 
       if (editingId) {
+        const monthValue = /^\d{4}-\d{2}-\d{2}$/.test(baseDate) ? baseDate.slice(0, 7) : this.state.viewMonth;
         this.state.transactions = this.state.transactions.map((t) =>
-          t.id === editingId ? { ...t, ...payload } : t
+          t.id === editingId
+            ? {
+                ...t,
+                ...basePayload,
+                date: baseDate,
+                month: monthValue,
+                fixedEndMonth: isFixed ? t.fixedEndMonth || null : null
+              }
+            : t
         );
+      } else if (isParcel) {
+        const groupId = `grp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const created = [];
+
+        for (let i = 0; i < installmentsCount; i += 1) {
+          const dateValue = addMonthsToDateISO(baseDate, i);
+          created.push({
+            id: `tx_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+            ...basePayload,
+            isFixed: false,
+            date: dateValue,
+            month: dateValue.slice(0, 7),
+            installmentGroupId: groupId,
+            installmentIndex: i + 1,
+            installmentTotal: installmentsCount
+          });
+        }
+
+        this.state.transactions.unshift(...created);
       } else {
+        const monthValue = /^\d{4}-\d{2}-\d{2}$/.test(baseDate) ? baseDate.slice(0, 7) : this.state.viewMonth;
         this.state.transactions.unshift({
           id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          ...payload
+          ...basePayload,
+          date: baseDate,
+          month: monthValue,
+          fixedEndMonth: null,
+          installmentGroupId: null,
+          installmentIndex: null,
+          installmentTotal: null
         });
       }
 
