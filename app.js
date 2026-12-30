@@ -58,7 +58,8 @@ class FinanceStorage {
             ...t,
             id: t.id || `tx_legacy_${idx}_${t.month || ''}`,
             date: t.date || `${t.month || FinanceStorage.currentMonthKey()}-01`,
-            category: t.category || 'Outros'
+            category: t.category || 'Outros',
+            isFixed: Boolean(t.isFixed)
           }))
         : [];
 
@@ -99,6 +100,12 @@ class FinanceStorage {
     }
     if (!Array.isArray(nextState.transactions)) {
       nextState.transactions = [];
+    } else {
+      nextState.transactions = nextState.transactions.map((t, idx) => ({
+        ...t,
+        id: t.id || `tx_imp_${idx}`,
+        isFixed: Boolean(t.isFixed)
+      }));
     }
     return nextState;
   }
@@ -143,6 +150,9 @@ class FinanceViews {
     const txs = this.app.monthTransactions();
     const income = txs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
     const expense = txs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+    const fixedExpense = txs
+      .filter((t) => t.type === 'expense' && t.isFixed)
+      .reduce((s, t) => s + t.amount, 0);
 
     el.innerHTML = `
       <div class="card">
@@ -155,7 +165,7 @@ class FinanceViews {
       </div>
       <div class="grid-2">
         <div class="card"><div class="muted">Gasto no cartão</div><strong>${FinanceViews.formatBRL(expense)}</strong></div>
-        <div class="card"><div class="muted">Lançamentos</div><strong>${txs.length}</strong></div>
+        <div class="card"><div class="muted">Fixos (saídas)</div><strong>${FinanceViews.formatBRL(fixedExpense)}</strong></div>
       </div>
       <div class="panel">
         <h3>Lançamentos</h3>
@@ -167,10 +177,12 @@ class FinanceViews {
           <div class="row">
             <div>
               <strong>${FinanceViews.escapeHtml(t.title)}</strong>
+              ${t.isFixed ? '<span class="badge">Fixo</span>' : ''}
               <div class="muted">${FinanceViews.formatDateBR(t.date)} · ${FinanceViews.escapeHtml(t.category || 'Outros')} · ${FinanceViews.escapeHtml(this.personName(t.personId))}</div>
             </div>
             <div class="row-actions">
               <strong>${t.type === 'income' ? '+' : '-'}${FinanceViews.formatBRL(t.amount)}</strong>
+              <button type="button" class="btn btn-sm" data-edit-tx="${FinanceViews.escapeHtml(t.id)}" aria-label="Editar lançamento">Editar</button>
               <button type="button" class="btn btn-sm" data-remove-tx="${FinanceViews.escapeHtml(t.id)}" aria-label="Remover lançamento">Excluir</button>
             </div>
           </div>
@@ -182,10 +194,15 @@ class FinanceViews {
       </div>
     `;
 
+    el.querySelectorAll('[data-edit-tx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.app.openEditTransaction(btn.dataset.editTx);
+      });
+    });
+
     el.querySelectorAll('[data-remove-tx]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const id = btn.dataset.removeTx;
-        this.app.removeTransaction(id);
+        this.app.removeTransaction(btn.dataset.removeTx);
       });
     });
   }
@@ -211,7 +228,21 @@ class FinanceViews {
       })
       .filter((item) => item.total > 0);
 
+    const fixedTotal = txs.filter((t) => t.type === 'expense' && t.isFixed).reduce((s, t) => s + t.amount, 0);
+    const variableTotal = txs.filter((t) => t.type === 'expense' && !t.isFixed).reduce((s, t) => s + t.amount, 0);
+
     el.innerHTML = `
+      <div class="panel">
+        <h3>Fixos vs. Variáveis (saídas)</h3>
+        <div class="row">
+          <span>Gastos fixos</span>
+          <strong>${FinanceViews.formatBRL(fixedTotal)}</strong>
+        </div>
+        <div class="row">
+          <span>Gastos variáveis</span>
+          <strong>${FinanceViews.formatBRL(variableTotal)}</strong>
+        </div>
+      </div>
       <div class="panel">
         <h3>Gastos por pessoa</h3>
         ${byPerson
@@ -392,7 +423,16 @@ class FinanceApp {
     this.state = FinanceStorage.load();
     this.views = new FinanceViews(this);
     this.dialog = document.getElementById('txDialog');
+    this.form = document.getElementById('txForm');
+    this.dialogTitle = document.getElementById('txDialogTitle');
+    this.idInput = document.getElementById('txIdInput');
+    this.titleInput = document.getElementById('txTitleInput');
+    this.amountInput = document.getElementById('txAmountInput');
     this.dateInput = document.getElementById('txDateInput');
+    this.typeSelect = document.getElementById('txTypeSelect');
+    this.categorySelect = document.getElementById('txCategorySelect');
+    this.personSelect = document.getElementById('txPersonSelect');
+    this.fixedInput = document.getElementById('txFixedInput');
   }
 
   init() {
@@ -403,6 +443,34 @@ class FinanceApp {
   persistAndRender() {
     FinanceStorage.save(this.state);
     this.renderAll();
+  }
+
+  openNewTransaction() {
+    this.syncSelects();
+    this.form?.reset();
+    if (this.idInput) this.idInput.value = '';
+    if (this.dialogTitle) this.dialogTitle.textContent = 'Novo lançamento';
+    if (this.dateInput) this.dateInput.value = FinanceStorage.todayISOForMonth(this.state.viewMonth);
+    if (this.typeSelect) this.typeSelect.value = 'expense';
+    if (this.fixedInput) this.fixedInput.checked = false;
+    this.dialog?.showModal();
+  }
+
+  openEditTransaction(id) {
+    const tx = this.state.transactions.find((t) => t.id === id);
+    if (!tx) return;
+
+    this.syncSelects();
+    if (this.idInput) this.idInput.value = tx.id;
+    if (this.dialogTitle) this.dialogTitle.textContent = 'Editar lançamento';
+    if (this.titleInput) this.titleInput.value = tx.title || '';
+    if (this.amountInput) this.amountInput.value = tx.amount ?? '';
+    if (this.dateInput) this.dateInput.value = tx.date || FinanceStorage.todayISOForMonth(this.state.viewMonth);
+    if (this.typeSelect) this.typeSelect.value = tx.type || 'expense';
+    if (this.categorySelect) this.categorySelect.value = tx.category || 'Outros';
+    if (this.personSelect) this.personSelect.value = tx.personId || 'eu';
+    if (this.fixedInput) this.fixedInput.checked = Boolean(tx.isFixed);
+    this.dialog?.showModal();
   }
 
   removeTransaction(id) {
@@ -436,16 +504,14 @@ class FinanceApp {
   }
 
   syncSelects() {
-    const personSelect = document.getElementById('txPersonSelect');
-    if (personSelect) {
-      personSelect.innerHTML = this.state.people
+    if (this.personSelect) {
+      this.personSelect.innerHTML = this.state.people
         .map((p) => `<option value="${p.id}">${FinanceViews.escapeHtml(p.name)}</option>`)
         .join('');
     }
 
-    const categorySelect = document.getElementById('txCategorySelect');
-    if (categorySelect) {
-      categorySelect.innerHTML = this.state.categories
+    if (this.categorySelect) {
+      this.categorySelect.innerHTML = this.state.categories
         .map((cat) => `<option value="${FinanceViews.escapeHtml(cat)}">${FinanceViews.escapeHtml(cat)}</option>`)
         .join('');
     }
@@ -474,37 +540,40 @@ class FinanceApp {
     document.getElementById('prevMonth')?.addEventListener('click', () => this.shiftMonth(-1));
     document.getElementById('nextMonth')?.addEventListener('click', () => this.shiftMonth(1));
 
-    document.getElementById('fabAdd')?.addEventListener('click', () => {
-      this.syncSelects();
-      if (this.dateInput) {
-        this.dateInput.value = FinanceStorage.todayISOForMonth(this.state.viewMonth);
-      }
-      this.dialog?.showModal();
-    });
-
+    document.getElementById('fabAdd')?.addEventListener('click', () => this.openNewTransaction());
     document.getElementById('closeDialog')?.addEventListener('click', () => this.dialog?.close());
 
-    document.getElementById('txForm')?.addEventListener('submit', (e) => {
+    this.form?.addEventListener('submit', (e) => {
       e.preventDefault();
-      const data = new FormData(e.target);
-      const dateValue = String(data.get('date') || FinanceStorage.todayISOForMonth(this.state.viewMonth));
+      const editingId = String(this.idInput?.value || '').trim();
+      const dateValue = String(this.dateInput?.value || FinanceStorage.todayISOForMonth(this.state.viewMonth));
       const monthValue = /^\d{4}-\d{2}-\d{2}$/.test(dateValue) ? dateValue.slice(0, 7) : this.state.viewMonth;
 
-      this.state.transactions.unshift({
-        id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      const payload = {
         date: dateValue,
         month: monthValue,
-        title: String(data.get('title') || '').trim(),
-        amount: Number(data.get('amount') || 0),
-        type: String(data.get('type') || 'expense'),
-        category: String(data.get('category') || 'Outros'),
-        personId: String(data.get('personId') || 'eu')
-      });
+        title: String(this.titleInput?.value || '').trim(),
+        amount: Number(this.amountInput?.value || 0),
+        type: String(this.typeSelect?.value || 'expense'),
+        category: String(this.categorySelect?.value || 'Outros'),
+        personId: String(this.personSelect?.value || 'eu'),
+        isFixed: Boolean(this.fixedInput?.checked)
+      };
 
-      FinanceStorage.save(this.state);
-      e.target.reset();
+      if (editingId) {
+        this.state.transactions = this.state.transactions.map((t) =>
+          t.id === editingId ? { ...t, ...payload } : t
+        );
+      } else {
+        this.state.transactions.unshift({
+          id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          ...payload
+        });
+      }
+
+      this.persistAndRender();
+      this.form.reset();
       this.dialog?.close();
-      this.renderAll();
     });
   }
 }

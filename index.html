@@ -30,14 +30,15 @@
 
   <dialog id="txDialog">
     <form id="txForm" method="dialog" class="modal">
-      <h3>Novo lançamento</h3>
+      <h3 id="txDialogTitle">Novo lançamento</h3>
+      <input type="hidden" name="txId" id="txIdInput" />
       <label>
         Descrição
-        <input type="text" name="title" required placeholder="Ex.: Mercado" />
+        <input type="text" name="title" id="txTitleInput" required placeholder="Ex.: Mercado ou Aluguel" />
       </label>
       <label>
         Valor (R$)
-        <input type="number" name="amount" step="0.01" min="0.01" required />
+        <input type="number" name="amount" id="txAmountInput" step="0.01" min="0.01" required />
       </label>
       <label>
         Data
@@ -45,7 +46,7 @@
       </label>
       <label>
         Tipo
-        <select name="type">
+        <select name="type" id="txTypeSelect">
           <option value="expense">Saída / Cartão</option>
           <option value="income">Entrada</option>
         </select>
@@ -57,6 +58,10 @@
       <label>
         Pessoa
         <select name="personId" id="txPersonSelect"></select>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="isFixed" id="txFixedInput" />
+        <span>Gasto / lançamento fixo</span>
       </label>
       <menu class="modal-actions">
         <button type="button" id="closeDialog">Cancelar</button>

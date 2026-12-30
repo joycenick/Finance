@@ -109,6 +109,25 @@ body {
   border-bottom: 0;
 }
 
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(24, 182, 122, 0.16);
+  color: var(--accent);
+  border: 1px solid rgba(24, 182, 122, 0.35);
+}
+
 .btn,
 .modal button {
   background: var(--card-alt);
@@ -117,6 +136,12 @@ body {
   border-radius: 10px;
   padding: 10px 14px;
   cursor: pointer;
+}
+
+.btn-sm {
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 8px;
 }
 
 .btn.primary {
@@ -192,6 +217,18 @@ dialog {
   font-size: 14px;
 }
 
+.modal label.checkbox-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
 .modal input,
 .modal select {
   padding: 10px;
@@ -207,15 +244,4 @@ dialog {
   gap: 8px;
   margin: 4px 0 0;
   padding: 0;
-}
-.row-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.btn-sm {
-  padding: 6px 10px;
-  font-size: 12px;
-  border-radius: 8px;
 }
